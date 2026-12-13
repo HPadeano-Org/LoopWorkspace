@@ -215,8 +215,12 @@ jobs:
 
           # LoopWorkspace patches
           # -applies any patches located in the LoopWorkspace/patches/ directory
-          if $(ls ./patches/* &> /dev/null); then
-          git apply ./patches/* --allow-empty -v --whitespace=fix
+          # Only apply .patch files; ignore the directory's .md instructions.
+          shopt -s nullglob
+          patch_files=(./patches/*.patch)
+          if (( ${#patch_files[@]} > 0 )); then
+            git apply --check "${patch_files[@]}"
+            git apply "${patch_files[@]}" --allow-empty -v --whitespace=fix
           fi
 
           # Submodule Loop patches:
