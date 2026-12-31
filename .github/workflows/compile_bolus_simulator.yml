@@ -1,0 +1,58 @@
+name: Experimental Loop Simulator Compile (No Distribution)
+
+on:
+  pull_request:
+    branches: [main]
+    paths:
+      - '.github/workflows/compile_bolus_simulator.yml'
+      - 'experimental/bolus-breakdown-display.patch'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  compile-simulator:
+    name: Compile Loop for iOS Simulator only
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - name: Select Xcode version
+        run: sudo xcode-select --switch /Applications/Xcode_27.1.app/Contents/Developer
+      - name: Checkout source and pinned submodules
+        uses: actions/checkout@v5
+        with:
+          submodules: recursive
+          persist-credentials: false
+
+      - name: Verify pinned Loop version and patch
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git -C Loop rev-parse HEAD)" = "5cab50b90833a09dfa370ff0d69a56b2d19b4200"
+          git -C Loop apply -p2 --check "$GITHUB_WORKSPACE/experimental/bolus-breakdown-display.patch"
+          git -C Loop apply -p2 "$GITHUB_WORKSPACE/experimental/bolus-breakdown-display.patch"
+          git -C Loop diff --check
+
+      - name: Show Xcode version
+        run: xcodebuild -version
+
+      - name: Compile for simulator without signing
+        shell: bash
+        run: |
+          set -o pipefail
+          xcodebuild \
+            -workspace LoopWorkspace.xcworkspace \
+            -scheme LoopWorkspace \
+            -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath "$RUNNER_TEMP/LoopDerivedData" \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            build
+
+      - name: Explain test limitations
+        if: always()
+        run: |
+          echo 'Simulator-only compilation. No IPA archive, provisioning profiles, release, or TestFlight upload.' >> "$GITHUB_STEP_SUMMARY"
+          echo 'Compilation success does not demonstrate runtime safety or approval for insulin delivery.' >> "$GITHUB_STEP_SUMMARY"
