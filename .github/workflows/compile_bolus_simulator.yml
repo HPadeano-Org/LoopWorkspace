@@ -29,6 +29,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
+          grep -Fx "LOOP_MARKETING_VERSION = 3.14.17" VersionOverride.xcconfig
           test "$(git -C Loop rev-parse HEAD)" = "5cab50b90833a09dfa370ff0d69a56b2d19b4200"
           git -C Loop apply -p2 --check "$GITHUB_WORKSPACE/experimental/bolus-breakdown-display.patch"
           git -C Loop apply -p2 "$GITHUB_WORKSPACE/experimental/bolus-breakdown-display.patch"
