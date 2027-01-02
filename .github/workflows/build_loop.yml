@@ -128,7 +128,7 @@ jobs:
       - name: Sync upstream changes
         if: | # do not run the upstream sync action on the upstream repository
           steps.workflow-permission.outputs.has_permission == 'true' &&
-          vars.SCHEDULED_SYNC != 'false' && github.repository_owner != 'LoopKit'
+          vars.SCHEDULED_SYNC != 'false' && github.repository_owner != 'LoopKit' && github.ref_name != 'release/loop-3.14.17-bolus-display'
         id: sync
         uses: aormsby/Fork-Sync-With-Upstream-action@v3.4.2
         with:
@@ -236,6 +236,20 @@ jobs:
           token: ${{ secrets.GH_PAT }}
           submodules: recursive
           ref: ${{ env.TARGET_BRANCH }}
+
+      # Apply the exact, simulator-compiled display patch to the pinned release.
+      - name: Apply reviewed bolus display patch
+        if: github.ref_name == 'release/loop-3.14.17-bolus-display'
+        shell: bash
+        run: |
+          set -euo pipefail
+          grep -Fx "LOOP_MARKETING_VERSION = 3.14.17" VersionOverride.xcconfig
+          test "$(git -C Loop rev-parse HEAD)" = "5cab50b90833a09dfa370ff0d69a56b2d19b4200"
+          test "$(git hash-object experimental/bolus-breakdown-display.patch)" = "2a0c9364a16d10d932a71b20a7612a0bca6c40cb"
+          git -C Loop apply -p2 --check "$GITHUB_WORKSPACE/experimental/bolus-breakdown-display.patch"
+          git -C Loop apply -p2 "$GITHUB_WORKSPACE/experimental/bolus-breakdown-display.patch"
+          git -C Loop diff --check
+          python3 -m unittest discover -s tests -p 'test_bolus_breakdown_patch.py' -v
 
       # Customize Loop: Download and apply patches
       - name: Customize Loop
